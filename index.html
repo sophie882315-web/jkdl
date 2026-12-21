@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>第 404 號病棟：夜巡紀錄</title>
+  <style>
+    /* =====================================================================
+       全域變數與暗黑心理恐怖美學設計
+       ===================================================================== */
+    :root {
+      --bg-void: #040608;
+      --panel-bg: rgba(9, 13, 16, 0.88);
+      --border-steel: rgba(130, 155, 165, 0.34);
+      --accent-blood: #b51d2a;
+      --accent-blood-bright: #e62e42;
+      --accent-cold: #7fa8b8;
+      --accent-sick: #89a87a;
+      --text-main: #e3e8eb;
+      --text-muted: #84929c;
+      --font-serif: "Noto Serif TC", "Songti TC", "PMingLiU", "Georgia", serif;
+      --font-sans: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+    }
+
+    #game-stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--bg-void);
+    }
+
+    /* 場景背景漸層與 SVG 剪影 */
+    #scene-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      transition: background 0.85s ease, filter 0.6s ease;
+    }
+
+    #scene-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    /* 低理智 (SAN < 35) 暗紅脈動暗角與微震 */
+    #low-san-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 34;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 48%, transparent 32%, rgba(160, 12, 24, 0.62) 100%);
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    #low-san-overlay.active {
+      opacity: 1;
+      animation: sanPulse 1.05s ease-in-out infinite;
+    }
+    @keyframes sanPulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.9; }
+    }
+
+    /* 閃光與驚嚇衝擊 */
+    #flash-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 38;
+      pointer-events: none;
+      background: #fff;
+      opacity: 0;
+    }
+    #flash-overlay.white-flash { animation: whiteFlash 0.36s ease-out; }
+    #flash-overlay.red-flash { background: rgba(181, 29, 42, 0.72); animation: redFlash 0.45s ease-out; }
+    @keyframes whiteFlash {
+      0% { opacity: 0.88; } 40% { opacity: 0.2; } 65% { opacity: 0.72; } 100% { opacity: 0; }
+    }
+    @keyframes redFlash {
+      0% { opacity: 0.9; } 100% { opacity: 0; }
+    }
+
+    /* CRT 掃描線 + 電影暗角 */
+    #crt-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 39;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 45%, transparent 40%, rgba(0, 0, 0, 0.88) 100%),
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.14) 0px,
+          rgba(0, 0, 0, 0.14) 1px,
+          transparent 1px,
+          transparent 3px
+        );
+    }
+
+    .shake-fx { animation: screenShake 0.42s cubic-bezier(.36,.07,.19,.97) both; }
+    @keyframes screenShake {
+      10%, 90% { transform: translate3d(-4px, 2px, 0); }
+      20%, 80% { transform: translate3d(5px, -3px, 0); }
+      30%, 50%, 70% { transform: translate3d(-7px, 4px, 0); }
+      40%, 60% { transform: translate3d(6px, -3px, 0); }
+    }
+
+    .lamp-flicker { animation: lampFlicker 4.8s infinite; }
+    @keyframes lampFlicker {
+      0%, 16%, 20%, 24%, 58%, 62%, 100% { opacity: 0.92; }
+      18%, 22%, 60% { opacity: 0.16; }
+    }
+
+    /* =====================================================================
+       20 種醫院恐怖場景專屬色調
+       ===================================================================== */
+    .bg-hall { background: linear-gradient(180deg, #0b1215 0%, #162328 52%, #06090b 100%); }
+    .bg-reception { background: linear-gradient(180deg, #101417 0%, #1f272b 54%, #080b0d 100%); }
+    .bg-corridor_dark { background: linear-gradient(180deg, #06080a 0%, #0e1418 50%, #030405 100%); }
+    .bg-corridor_flicker { background: linear-gradient(180deg, #0b1414 0%, #1a2c2b 48%, #070c0c 100%); }
+    .bg-elevator { background: radial-gradient(circle at 50% 20%, #2a2f33 0%, #111417 60%, #050708 100%); }
+    .bg-stairwell { background: linear-gradient(160deg, #0d1318 0%, #1b2830 55%, #070a0d 100%); }
+    .bg-door_404 { background: radial-gradient(circle at 50% 42%, #29181c 0%, #130b0d 58%, #060304 100%); }
+    .bg-room_404 { background: radial-gradient(circle at 50% 38%, #212e2e 0%, #0e1515 56%, #050808 100%); }
+    .bg-nurse_station { background: linear-gradient(180deg, #101918 0%, #1e2d2b 54%, #080d0c 100%); }
+    .bg-pharmacy { background: radial-gradient(circle at 50% 35%, #192924 0%, #0b1411 60%, #040807 100%); }
+    .bg-xray_room { background: radial-gradient(circle at 50% 36%, #142838 0%, #09131c 58%, #03070b 100%); }
+    .bg-operating_room { background: radial-gradient(circle at 50% 22%, #2b3836 0%, #111a19 56%, #060a0a 100%); }
+    .bg-waste_room { background: linear-gradient(180deg, #171610 0%, #262317 52%, #0b0a06 100%); }
+    .bg-morgue_hall { background: linear-gradient(180deg, #0b141c 0%, #142533 54%, #050a0e 100%); }
+    .bg-morgue_freezer { background: radial-gradient(circle at 50% 35%, #1a2c36 0%, #0b151a 58%, #04080a 100%); }
+    .bg-incinerator { background: radial-gradient(circle at 50% 62%, #4a1714 0%, #210a08 52%, #090302 100%); }
+    .bg-archive { background: linear-gradient(180deg, #14110e 0%, #26201a 52%, #0a0807 100%); }
+    .bg-director_office { background: radial-gradient(circle at 55% 32%, #291c18 0%, #140e0c 58%, #070504 100%); }
+    .bg-rooftop { background: linear-gradient(180deg, #0d1624 0%, #1d2a3d 48%, #0a0f18 100%); }
+    .bg-mirror_void { background: radial-gradient(circle at 50% 42%, #3a121b 0%, #1a070c 52%, #050203 100%); }
+
+    /* =====================================================================
+       SVG 角色立繪舞台：林醫師 & 404 病患
+       ===================================================================== */
+    #character-stage {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw, 480px);
+      height: 88vh;
+      max-height: 750px;
+      z-index: 5;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    #character-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transform-origin: bottom center;
+      animation: breatheIdle 4.4s ease-in-out infinite;
+    }
+
+    .char-svg {
+      width: 100%;
+      height: 100%;
+      max-height: 720px;
+      filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.85));
+      display: none;
+    }
+
+    @keyframes breatheIdle {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .char-fear { animation: fearTremble 0.16s infinite !important; }
+    @keyframes fearTremble {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-2px, 1.5px); }
+      75% { transform: translate(2px, -1px); }
+    }
+
+    .char-glitch {
+      filter: drop-shadow(0 0 22px rgba(210, 22, 42, 0.88)) contrast(1.32) saturate(0.7) !important;
+      animation: glitchJitter 0.22s steps(2, end) infinite !important;
+    }
+    @keyframes glitchJitter {
+      0% { transform: translate(0); }
+      25% { transform: translate(-4px, 2px); }
+      50% { transform: translate(4px, -2px); }
+      75% { transform: translate(-2px, -3px); }
+      100% { transform: translate(0); }
+    }
+
+    /* =====================================================================
+       頂部 HUD 狀態列
+       ===================================================================== */
+    #top-hud {
+      position: relative;
+      z-index: 15;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: linear-gradient(180deg, rgba(4, 6, 8, 0.94) 0%, rgba(4, 6, 8, 0) 100%);
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-steel);
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    }
+
+    #hud-scene {
+      font-family: var(--font-serif);
+      color: var(--accent-cold);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .meter-wrap {
+      width: 62px;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    #bar-san {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #b51d2a, #7fa8b8);
+      transition: width 0.45s ease;
+    }
+
+    #bar-trust {
+      height: 100%;
+      width: 50%;
+      background: linear-gradient(90deg, #4b6cb7, #89a87a);
+      transition: width 0.45s ease;
+    }
+
+    .clue-badge {
+      background: rgba(181, 29, 42, 0.28);
+      border: 1px solid rgba(230, 46, 66, 0.72);
+      color: #ffd6dc;
+      font-size: 0.73rem;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .hud-btn {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-steel);
+      color: var(--text-main);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .hud-btn:hover {
+      border-color: var(--accent-blood-bright);
+      background: rgba(181, 29, 42, 0.28);
+    }
+
+    /* =====================================================================
+       選項覆蓋層 (3 個合理且恐怖的選項)
+       ===================================================================== */
+    #choices-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 22;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(4, 6, 8, 0.64);
+      backdrop-filter: blur(3px);
+    }
+    #choices-overlay.active {
+      display: flex;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .choices-label {
+      font-family: var(--font-serif);
+      color: #e3e8eb;
+      font-size: 0.94rem;
+      letter-spacing: 0.16em;
+      padding: 6px 20px;
+      margin-bottom: 16px;
+      border-bottom: 1.5px solid var(--accent-blood-bright);
+    }
+
+    #choices-list {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      padding: 14px 18px;
+      border-radius: 7px;
+      background: rgba(12, 16, 20, 0.94);
+      border: 1px solid rgba(127, 168, 184, 0.42);
+      border-left: 4px solid var(--accent-blood);
+      color: var(--text-main);
+      font-size: 0.96rem;
+      line-height: 1.52;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.68);
+    }
+    .choice-btn:hover {
+      background: rgba(54, 14, 20, 0.95);
+      border-color: var(--accent-blood-bright);
+      transform: translateX(5px);
+    }
+
+    /* =====================================================================
+       底部暗黑玻璃風對話框
+       ===================================================================== */
+    #dialogue-area {
+      position: relative;
+      z-index: 18;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto 14px auto;
+      padding: 0 14px;
+    }
+
+    #dialogue-box {
+      position: relative;
+      background: linear-gradient(180deg, rgba(10, 14, 18, 0.92) 0%, rgba(5, 8, 10, 0.96) 100%);
+      border: 1.5px solid var(--border-steel);
+      border-top: 2px solid var(--accent-blood);
+      border-radius: 8px;
+      padding: 24px 24px 20px 24px;
+      min-height: 148px;
+      cursor: pointer;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.86);
+    }
+
+    #speaker-tag {
+      position: absolute;
+      top: -15px;
+      left: 18px;
+      padding: 3px 16px;
+      border-radius: 4px;
+      font-family: var(--font-serif);
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      border: 1px solid var(--accent-cold);
+      background: #121a20;
+      color: #c2dae8;
+    }
+    #speaker-tag.spk-p404 {
+      border-color: var(--accent-blood-bright);
+      background: #2b0c12;
+      color: #ff9aa5;
+    }
+    #speaker-tag.spk-narrator {
+      border-color: rgba(255, 255, 255, 0.22);
+      background: #101417;
+      color: var(--text-muted);
+    }
+
+    #dialogue-text {
+      font-size: 1.05rem;
+      line-height: 1.75;
+      color: var(--text-main);
+      letter-spacing: 0.03em;
+      min-height: 72px;
+      white-space: pre-wrap;
+    }
+
+    #next-prompt {
+      position: absolute;
+      bottom: 10px;
+      right: 18px;
+      font-size: 0.82rem;
+      color: var(--accent-blood-bright);
+      letter-spacing: 0.08em;
+      animation: blinkRed 1.15s infinite;
+    }
+    @keyframes blinkRed {
+      0%, 100% { opacity: 0.28; }
+      50% { opacity: 1; }
+    }
+
+    /* =====================================================================
+       標題畫面、結局畫面、Log / 圖鑑彈窗
+       ===================================================================== */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 40%, rgba(22, 34, 38, 0.94), rgba(3, 5, 7, 0.98));
+      transition: opacity 0.45s ease;
+    }
+    .overlay-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card-box {
+      width: 100%;
+      max-width: 650px;
+      background: rgba(9, 13, 16, 0.95);
+      border: 1.5px solid var(--border-steel);
+      border-top: 3px solid var(--accent-blood);
+      border-radius: 10px;
+      padding: 36px 26px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+    }
+
+    .sub-en {
+      font-size: 0.78rem;
+      letter-spacing: 0.24em;
+      color: #c94c5b;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .main-title {
+      font-family: var(--font-serif);
+      font-size: clamp(1.7rem, 4.2vw, 2.5rem);
+      color: #eef3f7;
+      letter-spacing: 0.08em;
+      margin-bottom: 14px;
+      text-shadow: 0 0 18px rgba(181, 29, 42, 0.55);
+    }
+
+    .desc-text {
+      color: var(--text-muted);
+      font-size: 0.94rem;
+      line-height: 1.8;
+      margin-bottom: 22px;
+    }
+
+    .btn-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-blood {
+      background: linear-gradient(135deg, #a31928, #5c0d16);
+      color: #fff;
+      border: 1px solid #ff6b7a;
+      padding: 12px 34px;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(181, 29, 42, 0.42);
+      transition: all 0.2s ease;
+    }
+    .btn-blood:hover {
+      background: linear-gradient(135deg, #c42032, #78121e);
+      transform: translateY(-2px);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      color: #dce4e8;
+      border: 1px solid var(--border-steel);
+      padding: 12px 24px;
+      border-radius: 6px;
+      font-size: 0.96rem;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn-ghost:hover {
+      border-color: var(--accent-cold);
+      background: rgba(127, 168, 184, 0.15);
+    }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(3, 5, 7, 0.86);
+    }
+    .modal-bg.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 620px;
+      max-height: 82vh;
+      background: #0b1014;
+      border: 1px solid var(--border-steel);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 12px 18px;
+      background: rgba(181, 29, 42, 0.24);
+      border-bottom: 1px solid var(--border-steel);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-serif);
+      font-weight: 700;
+    }
+    .modal-body {
+      padding: 14px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .log-row {
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-left: 3px solid var(--accent-blood);
+      border-radius: 4px;
+    }
+    .log-spk { font-size: 0.78rem; color: var(--accent-cold); font-weight: 700; margin-bottom: 3px; }
+    .log-txt { font-size: 0.92rem; line-height: 1.5; }
+
+    .gallery-item {
+      padding: 12px 14px;
+      border: 1px solid var(--border-steel);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .gallery-item.unlocked {
+      border-color: var(--accent-blood);
+      background: rgba(181, 29, 42, 0.14);
+    }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    @media (max-width: 680px) {
+      #top-hud { padding: 8px 10px; }
+      .meter-wrap { width: 46px; }
+      #dialogue-box { padding: 20px 16px 18px 16px; min-height: 138px; }
+      #dialogue-text { font-size: 0.95rem; line-height: 1.65; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-stage">
+  <!-- 動態場景漸層與 SVG 剪影 -->
+  <div id="scene-bg" class="bg-hall"></div>
+  <svg id="scene-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice"></svg>
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- 頂部 HUD -->
+  <header id="top-hud">
+    <div class="hud-group">
+      <div class="hud-pill">
+        <span style="color:var(--accent-blood-bright);">●</span>
+        <span id="hud-scene">[01/20] 廢棄醫院大廳</span>
+      </div>
+      <div class="hud-pill" title="理智值 SAN">
+        <span style="font-size:0.74rem;color:var(--text-muted);">SAN</span>
+        <div class="meter-wrap"><div id="bar-san"></div></div>
+        <span id="val-san" style="font-weight:700;min-width:34px;text-align:right;">100</span>
+      </div>
+      <div class="hud-pill" title="林醫師信任度">
+        <span style="font-size:0.74rem;color:var(--text-muted);">信任</span>
+        <div class="meter-wrap"><div id="bar-trust"></div></div>
+        <span id="val-trust" style="font-weight:700;min-width:26px;text-align:right;">50</span>
+      </div>
+      <div id="hud-clues" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
+    </div>
+
+    <div class="hud-group">
+      <button class="hud-btn" id="btn-audio">🔊 音效：開</button>
+      <button class="hud-btn" id="btn-log">📜 紀錄</button>
+      <button class="hud-btn" id="btn-home">⌂ 標題</button>
+    </div>
+  </header>
+
+  <!-- 角色立繪舞台：林醫師 & 404 病患 -->
+  <main id="character-stage">
+    <div id="character-wrap">
+      <!-- 林醫師 (白袍、眼鏡、聽診器、黑眼圈) -->
+      <svg id="char-lin" class="char-svg" viewBox="0 0 420 680" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="linCoat" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#c9d2d9" />
+            <stop offset="100%" stop-color="#7c8791" />
+          </linearGradient>
+          <linearGradient id="linSkin" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#dfd3ca" />
+            <stop offset="100%" stop-color="#baa99c" />
+          </linearGradient>
+        </defs>
+        <!-- 短髮後腦 -->
+        <path d="M138,162 C132,96 172,72 210,72 C248,72 288,96 282,162 L274,230 L146,230 Z" fill="#181e24" />
+        <!-- 白袍 -->
+        <path d="M108,360 C84,430 78,560 76,680 L344,680 C342,560 336,430 312,360 L248,322 L172,322 Z" fill="url(#linCoat)" stroke="#0d1115" stroke-width="2.5" />
+        <!-- 內襯深色毛衣 -->
+        <path d="M174,324 L210,446 L246,324 Z" fill="#1b2630" />
+        <!-- 白袍翻領 -->
+        <path d="M168,324 L132,425 L196,430 L210,446 L176,324 Z" fill="#e2e8ed" stroke="#4f5b66" stroke-width="1.5" />
+        <path d="M252,324 L288,425 L224,430 L210,446 L244,324 Z" fill="#e2e8ed" stroke="#4f5b66" stroke-width="1.5" />
+        <!-- 聽診器 -->
+        <path d="M168,326 C158,390 162,438 176,466 M252,326 C262,390 258,438 242,462" fill="none" stroke="#182026" stroke-width="7" stroke-linecap="round" />
+        <circle cx="176" cy="472" r="14" fill="#9eaab5" stroke="#1c252c" stroke-width="3" />
+        <!-- 頸部與臉 -->
+        <rect x="190" y="274" width="40" height="58" fill="url(#linSkin)" />
+        <path d="M148,176 C148,242 174,284 210,288 C246,284 272,242 272,176 C272,118 244,96 210,96 C176,96 148,118 148,176 Z" fill="url(#linSkin)" />
+        <!-- 黑眼圈 -->
+        <path d="M168,208 Q182,216 196,208 M224,208 Q238,216 252,208" fill="none" stroke="#6c5959" stroke-width="4" opacity="0.55" stroke-linecap="round" />
+        <!-- 4 種表情層 -->
+        <g id="lin-expr-calm">
+          <ellipse cx="182" cy="196" rx="10" ry="7" fill="#edf2f5" />
+          <circle cx="182" cy="196" r="4.5" fill="#1a2026" />
+          <ellipse cx="238" cy="196" rx="10" ry="7" fill="#edf2f5" />
+          <circle cx="238" cy="196" r="4.5" fill="#1a2026" />
+          <path d="M169,179 Q182,176 195,180 M225,180 Q238,176 251,179" stroke="#1a2026" stroke-width="2.6" fill="none" />
+          <path d="M198,252 Q210,255 222,252" stroke="#6e4f4f" stroke-width="2.4" fill="none" />
+        </g>
+        <g id="lin-expr-fear" style="display:none;">
+          <ellipse cx="182" cy="196" rx="11" ry="11" fill="#fff" />
+          <circle cx="182" cy="197" r="3" fill="#0d1115" />
+          <ellipse cx="238" cy="196" rx="11" ry="11" fill="#fff" />
+          <circle cx="238" cy="197" r="3" fill="#0d1115" />
+          <path d="M168,180 L195,172 M252,180 L225,172" stroke="#14181d" stroke-width="2.8" fill="none" />
+          <path d="M197,255 Q210,245 223,255" stroke="#593a3a" stroke-width="2.4" fill="none" />
+          <path d="M258,186 Q252,202 258,207 Q264,202 258,186 Z" fill="#90d2ff" />
+        </g>
+        <g id="lin-expr-suspicious" style="display:none;">
+          <path d="M168,190 L196,195 M224,195 L252,190" stroke="#14181d" stroke-width="3.2" />
+          <ellipse cx="182" cy="198" rx="9" ry="5" fill="#dfe6eb" />
+          <circle cx="186" cy="198" r="3" fill="#0e1217" />
+          <ellipse cx="238" cy="198" rx="9" ry="5" fill="#dfe6eb" />
+          <circle cx="242" cy="198" r="3" fill="#0e1217" />
+          <line x1="196" y1="254" x2="224" y2="250" stroke="#5e4040" stroke-width="2.5" />
+        </g>
+        <g id="lin-expr-corrupted" style="display:none;">
+          <ellipse cx="182" cy="196" rx="11" ry="11" fill="#0d0406" />
+          <circle cx="182" cy="196" r="4.5" fill="#e61e32" />
+          <ellipse cx="238" cy="196" rx="11" ry="11" fill="#0d0406" />
+          <circle cx="238" cy="196" r="4.5" fill="#e61e32" />
+          <path d="M182,208 L181,246 M238,208 L239,246" stroke="#b51d2a" stroke-width="2.6" stroke-linecap="round" />
+          <path d="M186,246 Q210,278 234,246" stroke="#1c0608" stroke-width="3.2" fill="#42070d" />
+        </g>
+        <!-- 眼鏡 -->
+        <g fill="rgba(220,238,248,0.12)" stroke="#232b33" stroke-width="3">
+          <rect x="162" y="182" width="40" height="26" rx="5" />
+          <rect x="218" y="182" width="40" height="26" rx="5" />
+          <line x1="202" y1="195" x2="218" y2="195" />
+        </g>
+        <!-- 前瀏海 -->
+        <path d="M142,168 C142,110 172,88 210,88 C248,88 278,110 278,168 L266,138 L248,154 L230,128 L210,152 L190,126 L172,152 L154,138 Z" fill="#181e24" />
+      </svg>
+
+      <!-- 404 病患 (滲透黑影、長髮遮面、髒污病服) -->
+      <svg id="char-p404" class="char-svg" viewBox="0 0 420 680" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="shadowAura" cx="50%" cy="40%" r="50%">
+            <stop offset="0%" stop-color="#1a0508" stop-opacity="0.92" />
+            <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="210" cy="360" rx="190" ry="300" fill="url(#shadowAura)" />
+        <!-- 髒污病服 -->
+        <path d="M128,320 C98,420 92,580 86,680 L334,680 C328,580 322,420 292,320 L246,296 L174,296 Z" fill="#8d9696" stroke="#1b2021" stroke-width="2" />
+        <!-- 血跡與污漬 -->
+        <path d="M170,350 Q190,410 176,470 Q210,430 226,480 Q232,400 245,356 Z" fill="#4f0d15" opacity="0.68" />
+        <!-- 歪斜頭部 -->
+        <g transform="rotate(-11 210 210)">
+          <path d="M138,145 C120,245 124,395 148,470 L272,470 C296,395 300,245 282,145 C270,86 150,86 138,145 Z" fill="#0d0f12" />
+          <!-- 髮縫中透出的紅瞳 -->
+          <circle cx="188" cy="202" r="5" fill="#ff1f35" />
+          <circle cx="232" cy="206" r="4.5" fill="#ff1f35" />
+        </g>
+      </svg>
+    </div>
+  </main>
+
+  <!-- 選項層 (3 個選項) -->
+  <section id="choices-overlay">
+    <div class="choices-label">◈ 做出你的抉擇 ◈</div>
+    <div id="choices-list"></div>
+  </section>
+
+  <!-- 底部對話框 -->
+  <footer id="dialogue-area">
+    <div id="dialogue-box">
+      <div id="speaker-tag" class="spk-narrator">旁白</div>
+      <div id="dialogue-text"></div>
+      <div id="next-prompt">▼ 點擊繼續</div>
+    </div>
+  </footer>
+</div>
+
+<!-- 特效覆蓋層 -->
+<div id="low-san-overlay"></div>
+<div id="flash-overlay"></div>
+<div id="crt-overlay"></div>
+
+<!-- 標題畫面 -->
+<div id="title-overlay" class="overlay-screen">
+  <div class="card-box">
+    <div class="sub-en">Ward 404: Night Patrol Record</div>
+    <h1 class="main-title">第 404 號病棟：<br />夜巡紀錄</h1>
+    <p class="desc-text">
+      凌晨兩點十七分，早就廢棄多年的「聖安娜醫院」舊病棟傳來了 404 號房的呼叫鈴。<br />
+      你與值班同伴「林醫師」帶著手電筒與對講機展開夜巡——<br />
+      但請記住：病歷上不會憑空出現你的名字，除非它正在登記下一位病患。<br />
+      <span style="color:#ff8a98;">※ 包含心理驚悚、低頻音效與閃爍畫面，建議配戴耳機遊玩。</span>
+    </p>
+    <div style="font-size:0.86rem;color:var(--accent-cold);margin-bottom:20px;" id="title-progress">已解鎖結局：0 / 5</div>
+    <div class="btn-row">
+      <button class="btn-blood" id="btn-start">開始夜巡</button>
+      <button class="btn-ghost" id="btn-open-gallery">結局圖鑑</button>
+    </div>
+  </div>
+</div>
+
+<!-- 結局畫面 -->
+<div id="ending-overlay" class="overlay-screen hidden">
+  <div class="card-box">
+    <div class="sub-en" id="end-code">ENDING</div>
+    <h2 class="main-title" id="end-title">結局名稱</h2>
+    <p class="desc-text" id="end-desc"></p>
+    <div id="end-stats" style="font-size:0.88rem;color:#c9d6e0;margin-bottom:12px;"></div>
+    <div id="end-progress" style="font-size:0.86rem;color:#ff8a98;margin-bottom:22px;">已解鎖結局：1 / 5</div>
+    <div class="btn-row">
+      <button class="btn-blood" id="btn-restart">重新夜巡</button>
+      <button class="btn-ghost" id="btn-end-gallery">結局圖鑑</button>
+    </div>
+  </div>
+</div>
+
+<!-- 對話紀錄 Log 彈窗 -->
+<div id="log-modal" class="modal-bg">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span>📜 夜巡紀錄 Log</span>
+      <button class="hud-btn" id="btn-close-log">✕ 關閉</button>
+    </div>
+    <div class="modal-body" id="log-body"></div>
+  </div>
+</div>
+
+<!-- 結局圖鑑彈窗 -->
+<div id="gallery-modal" class="modal-bg">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span>📖 結局圖鑑 (<span id="gal-count">0</span>/5)</span>
+      <button class="hud-btn" id="btn-close-gallery">✕ 關閉</button>
+    </div>
+    <div class="modal-body" id="gallery-body"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   1. Web Audio API 恐怖音效引擎 (Drone、打字機、點擊、Stinger、心跳)
+   ========================================================================= */
+class TerrorAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.droneNodes = null;
+    this.heartTimer = null;
+  }
+  init() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+  }
+  startDrone() {
+    this.init();
+    if (!this.enabled || this.droneNodes) return;
+    const o1 = this.ctx.createOscillator();
+    const o2 = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    o1.type = "sawtooth"; o1.frequency.value = 39;
+    o2.type = "sine"; o2.frequency.value = 58.5;
+    filter.type = "lowpass"; filter.frequency.value = 115;
+    gain.gain.value = 0.045;
+    o1.connect(filter); o2.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+    o1.start(); o2.start();
+    this.droneNodes = [o1, o2];
+  }
+  stopDrone() {
+    if (this.droneNodes) {
+      this.droneNodes.forEach(o => { try { o.stop(); } catch (e) {} });
+      this.droneNodes = null;
+    }
+  }
+  setHeartbeat(active, fast = false) {
+    clearInterval(this.heartTimer);
+    this.heartTimer = null;
+    if (!active || !this.enabled) return;
+    this.heartTimer = setInterval(() => {
+      if (!this.enabled) return;
+      this.thump(52, 0.14);
+      setTimeout(() => this.thump(45, 0.1), 160);
+    }, fast ? 600 : 1020);
+  }
+  thump(freq, vol) {
+    this.init();
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(22, t + 0.18);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.22);
+  }
+  typeTick() {
+    if (!this.enabled) return;
+    this.init();
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "square";
+    o.frequency.value = 520 + Math.random() * 140;
+    g.gain.setValueAtTime(0.01, t);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.02);
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.025);
+  }
+  click() {
+    if (!this.enabled) return;
+    this.init();
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "triangle"; o.frequency.value = 260;
+    g.gain.setValueAtTime(0.055, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start(t); o.stop(t + 0.09);
+  }
+  stinger() {
+    if (!this.enabled) return;
+    this.init();
+    const t = this.ctx.currentTime;
+    [110, 155, 207].forEach(fr => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(fr, t);
+      o.frequency.exponentialRampToValueAtTime(32, t + 0.85);
+      g.gain.setValueAtTime(0.11, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(t); o.stop(t + 0.95);
+    });
+  }
+  toggle() {
+    this.enabled = !this.enabled;
+    if (this.enabled) this.startDrone();
+    else { this.stopDrone(); this.setHeartbeat(false); }
+    return this.enabled;
+  }
+}
+const sfx = new TerrorAudio();
+
+/* =========================================================================
+   2. 全部 20 個醫院恐怖場景 (CSS 漸層 + 動態 SVG 幾何剪影)
+   ========================================================================= */
+const SCENES = {
+  hall: { code: "01/20", name: "廢棄醫院大廳", fx: "dust", svg: `<g opacity="0.58"><rect x="160" y="160" width="120" height="740" fill="#091014"/><rect x="1160" y="160" width="120" height="740" fill="#091014"/><rect x="460" y="540" width="520" height="90" fill="#101a20" stroke="#2c3e47" stroke-width="4"/><line x1="720" y1="540" x2="720" y2="900" stroke="#0b1114" stroke-width="4"/></g>` },
+  reception: { code: "02/20", name: "昏暗掛號處", fx: "dust", svg: `<g opacity="0.6"><rect x="260" y="240" width="920" height="280" fill="#11181c" stroke="#36464f" stroke-width="8"/><rect x="340" y="280" width="220" height="160" fill="#0a0e10" stroke="#455661" stroke-width="3"/><rect x="880" y="280" width="220" height="160" fill="#0a0e10" stroke="#455661" stroke-width="3"/></g>` },
+  corridor_dark: { code: "03/20", name: "停電的長廊", fx: "dust", svg: `<g opacity="0.66"><polygon points="0,0 560,260 560,640 0,900" fill="#050709"/><polygon points="1440,0 880,260 880,640 1440,900" fill="#050709"/><rect x="610" y="340" width="220" height="240" fill="#020304" stroke="#1e292e" stroke-width="4"/></g>` },
+  corridor_flicker: { code: "04/20", name: "閃爍日光燈走廊", fx: "dust", svg: `<g opacity="0.65"><polygon points="0,0 540,250 540,650 0,900" fill="#0b1212"/><polygon points="1440,0 900,250 900,650 1440,900" fill="#0b1212"/><rect x="640" y="42" width="160" height="16" fill="#a8d8d0" class="lamp-flicker"/><rect x="620" y="340" width="200" height="220" fill="#050909" stroke="#2d4240" stroke-width="4"/></g>` },
+  elevator: { code: "05/20", name: "舊式貨運電梯", fx: "dust", svg: `<g opacity="0.62"><rect x="440" y="60" width="560" height="840" fill="none" stroke="#3f474f" stroke-width="18"/><line x1="720" y1="60" x2="720" y2="900" stroke="#080a0c" stroke-width="8"/><circle cx="1070" cy="410" r="14" fill="#e62e42" class="lamp-flicker"/></g>` },
+  stairwell: { code: "06/20", name: "逃生梯間", fx: "dust", svg: `<g opacity="0.58"><line x1="180" y1="900" x2="1260" y2="140" stroke="#283842" stroke-width="24"/><line x1="180" y1="740" x2="1260" y2="0" stroke="#1a262e" stroke-width="14"/></g>` },
+  door_404: { code: "07/20", name: "404 號病房門外", fx: "redfog", svg: `<g opacity="0.65"><rect x="520" y="130" width="400" height="720" fill="#170e10" stroke="#47282e" stroke-width="14"/><rect x="620" y="210" width="200" height="90" fill="#0e0809" stroke="#7a2a36" stroke-width="4"/><text x="720" y="274" fill="#e62e42" font-size="54" text-anchor="middle" font-family="serif">404</text></g>` },
+  room_404: { code: "08/20", name: "404 號病房內部", fx: "dust", svg: `<g opacity="0.6"><rect x="380" y="560" width="680" height="120" fill="#141e1e" stroke="#3c5252" stroke-width="6"/><line x1="340" y1="220" x2="340" y2="680" stroke="#647878" stroke-width="6"/><line x1="290" y1="220" x2="390" y2="220" stroke="#647878" stroke-width="6"/><rect x="305" y="240" width="26" height="54" rx="6" fill="#9bc2b8" opacity="0.5"/></g>` },
+  nurse_station: { code: "09/20", name: "護理站紀錄室", fx: "dust", svg: `<g opacity="0.58"><rect x="200" y="480" width="1040" height="220" fill="#111a19" stroke="#334a47" stroke-width="8"/><rect x="320" y="340" width="180" height="120" fill="#0a1211" stroke="#4e6e6a" stroke-width="4"/><rect x="940" y="340" width="180" height="120" fill="#0a1211" stroke="#4e6e6a" stroke-width="4"/></g>` },
+  pharmacy: { code: "10/20", name: "藥劑儲藏室", fx: "dust", svg: `<g opacity="0.58"><rect x="160" y="140" width="280" height="720" fill="#0d1714" stroke="#2c473e" stroke-width="6"/><rect x="1000" y="140" width="280" height="720" fill="#0d1714" stroke="#2c473e" stroke-width="6"/><line x1="160" y1="300" x2="440" y2="300" stroke="#2c473e" stroke-width="5"/><line x1="1000" y1="300" x2="1280" y2="300" stroke="#2c473e" stroke-width="5"/></g>` },
+  xray_room: { code: "11/20", name: "X 光暗房", fx: "dust", svg: `<g opacity="0.62"><rect x="440" y="200" width="560" height="360" fill="#1c3b4f" stroke="#537e99" stroke-width="10"/><circle cx="720" cy="360" r="88" fill="none" stroke="#c8e3f2" stroke-width="6" opacity="0.45"/><line x1="720" y1="260" x2="720" y2="510" stroke="#c8e3f2" stroke-width="8" opacity="0.35"/></g>` },
+  operating_room: { code: "12/20", name: "廢棄手術室", fx: "dust", svg: `<g opacity="0.6"><circle cx="720" cy="180" r="110" fill="#b7d4cc" opacity="0.28"/><rect x="420" y="540" width="600" height="80" fill="#162120" stroke="#425c59" stroke-width="6"/><rect x="520" y="620" width="40" height="160" fill="#162120"/><rect x="880" y="620" width="40" height="160" fill="#162120"/></g>` },
+  waste_room: { code: "13/20", name: "醫療廢棄物間", fx: "dust", svg: `<g opacity="0.58"><rect x="260" y="520" width="220" height="300" rx="18" fill="#211f15" stroke="#544d33" stroke-width="6"/><rect x="960" y="480" width="240" height="340" rx="18" fill="#211f15" stroke="#544d33" stroke-width="6"/></g>` },
+  morgue_hall: { code: "14/20", name: "地下室太平間走道", fx: "dust", svg: `<g opacity="0.62"><polygon points="0,0 560,260 560,640 0,900" fill="#070e14"/><polygon points="1440,0 880,260 880,640 1440,900" fill="#070e14"/><rect x="650" y="46" width="140" height="14" fill="#6ca0bd" class="lamp-flicker"/></g>` },
+  morgue_freezer: { code: "15/20", name: "太平間冰櫃區", fx: "dust", svg: `<g opacity="0.6"><rect x="180" y="180" width="320" height="180" fill="#13222b" stroke="#426173" stroke-width="6"/><rect x="560" y="180" width="320" height="180" fill="#13222b" stroke="#426173" stroke-width="6"/><rect x="940" y="180" width="320" height="180" fill="#13222b" stroke="#426173" stroke-width="6"/><rect x="560" y="400" width="320" height="180" fill="#091117" stroke="#b51d2a" stroke-width="6"/></g>` },
+  incinerator: { code: "16/20", name: "污衣與焚化通道", fx: "redfog", svg: `<g opacity="0.64"><circle cx="720" cy="540" r="180" fill="#8f241c" opacity="0.32"/><rect x="460" y="280" width="520" height="460" fill="none" stroke="#59201a" stroke-width="18"/></g>` },
+  archive: { code: "17/20", name: "院史檔案室", fx: "dust", svg: `<g opacity="0.58"><rect x="180" y="160" width="240" height="680" fill="#17130f" stroke="#473b30" stroke-width="6"/><rect x="1020" y="160" width="240" height="680" fill="#17130f" stroke="#473b30" stroke-width="6"/><rect x="480" y="540" width="480" height="200" fill="#1c1611" stroke="#544436" stroke-width="5"/></g>` },
+  director_office: { code: "18/20", name: "院長辦公室", fx: "dust", svg: `<g opacity="0.58"><rect x="420" y="520" width="600" height="200" fill="#1a120f" stroke="#523b32" stroke-width="8"/><rect x="640" y="200" width="160" height="220" fill="#120c0a" stroke="#4f3930" stroke-width="6"/></g>` },
+  rooftop: { code: "19/20", name: "頂樓風雨天台", fx: "rain", svg: `<g opacity="0.56"><line x1="0" y1="540" x2="1440" y2="540" stroke="#364852" stroke-width="10"/><circle cx="1120" cy="180" r="66" fill="#d4dee6" opacity="0.22"/></g>` },
+  mirror_void: { code: "20/20", name: "鏡面幻覺空間", fx: "redfog", svg: `<g opacity="0.68"><rect x="420" y="120" width="600" height="640" fill="none" stroke="#b51d2a" stroke-width="10"/><rect x="520" y="200" width="400" height="480" fill="none" stroke="#e62e42" stroke-width="5" stroke-dasharray="16,10"/></g>` }
+};
+
+class AmbientParticles {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.mode = "dust";
+    this.items = [];
+    this.resize();
+    window.addEventListener("resize", () => this.resize());
+    this.seed();
+    this.loop();
+  }
+  resize() { this.canvas.width = window.innerWidth; this.canvas.height = window.innerHeight; }
+  setMode(mode) { if (this.mode !== mode) { this.mode = mode; this.seed(); } }
+  seed() {
+    this.items = [];
+    const n = this.mode === "rain" ? 90 : 38;
+    for (let i = 0; i < n; i++) this.items.push(this.spawn(true));
+  }
+  spawn(randY = false) {
+    return {
+      x: Math.random() * this.canvas.width,
+      y: randY ? Math.random() * this.canvas.height : -20,
+      s: Math.random() * 2.6 + 1,
+      vx: this.mode === "rain" ? -2.2 : (Math.random() - 0.5) * 0.45,
+      vy: this.mode === "rain" ? Math.random() * 12 + 14 : Math.random() * 0.45 + 0.16,
+      a: Math.random() * 0.42 + 0.14
+    };
+  }
+  loop() {
+    const c = this.ctx;
+    c.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    for (const p of this.items) {
+      p.x += p.vx;
+      p.y += this.mode === "rain" ? p.vy : -p.vy;
+      if (this.mode === "rain") {
+        c.strokeStyle = `rgba(170,200,225,${p.a})`;
+        c.lineWidth = 1.2;
+        c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - 4, p.y + 18); c.stroke();
+      } else {
+        c.fillStyle = this.mode === "redfog" ? `rgba(210,36,52,${p.a})` : `rgba(195,215,225,${p.a})`;
+        c.beginPath(); c.arc(p.x, p.y, p.s * (this.mode === "redfog" ? 2.2 : 1), 0, Math.PI * 2); c.fill();
+      }
+      if (p.y > this.canvas.height + 24 || p.y < -28 || p.x < -28) {
+        Object.assign(p, this.spawn(false));
+        if (this.mode !== "rain") p.y = this.canvas.height + 10;
+      }
+    }
+    requestAnimationFrame(() => this.loop());
+  }
+}
+const fx = new AmbientParticles(document.getElementById("fx-canvas"));
+
+/* =========================================================================
+   3. 角色立繪控制：林醫師 (calm/fear/suspicious/corrupted) & 404 病患
+   ========================================================================= */
+function setChar(charId, expr = "calm") {
+  const lin = document.getElementById("char-lin");
+  const p404 = document.getElementById("char-p404");
+  const wrap = document.getElementById("character-wrap");
+
+  lin.style.display = "none";
+  p404.style.display = "none";
+  wrap.className = "";
+
+  if (charId === "lin") {
+    lin.style.display = "block";
+    ["calm", "fear", "suspicious", "corrupted"].forEach(e => {
+      document.getElementById(`lin-expr-${e}`).style.display = e === expr ? "block" : "none";
+    });
+    if (expr === "fear") wrap.classList.add("char-fear");
+    if (expr === "corrupted") wrap.classList.add("char-glitch");
+  } else if (charId === "p404") {
+    p404.style.display = "block";
+    wrap.classList.add("char-glitch");
+  }
+}
+
+/* =========================================================================
+   4. 5 種結局與完整劇本樹 (串聯全部 20 個場景 + 每個決策點 3 個選項)
+   ========================================================================= */
+const ENDINGS = [
+  { code: "ENDING 1", title: "【真相生還：黎明前的通報】", desc: "集齊關鍵線索並冷靜破解 404 病房紀錄，你與林醫師在破曉前衝出聖安娜醫院，向外界通報了封存十年的真相。" },
+  { code: "ENDING 2", title: "【孤獨倖存：反鎖的鐵門】", desc: "你獨自鎖上了逃生鐵門衝出醫院，但回到住處後，對講機卻傳來林醫師壓抑的笑聲：『你怎麼沒等我？』" },
+  { code: "ENDING 3", title: "【病歷登錄：永遠的 404 號】", desc: "理智崩潰的你再也分不清現實與幻覺。清晨的第一聲查房鈴響起時，404 號病歷上的姓名欄位，已經印上了你的名字。" },
+  { code: "ENDING 4", title: "【鏡中替代：微笑的林醫師】", desc: "你選擇毫無保留地信任他。直到走出醫院大門、回頭望向玻璃倒影時，你才發現他背後的影子，竟然長出了兩個頭。" },
+  { code: "ENDING 5", title: "【深淵共鳴：停電的太平間】", desc: "在毫無防護的狀態下踏入停電的地下太平間。冰櫃鐵門一扇接著一扇自動滑開，黑暗中有人輕聲喚出了你的全名。" }
+];
+
+const NODES = {
+  s01_hall: {
+    scene: "hall",
+    lines: [
+      { spk: "旁白", char: null, text: "凌晨兩點十七分。廢棄已久的聖安娜醫院大廳瀰漫著濃重的福馬林與潮濕霉味。" },
+      { spk: "林醫師", char: "lin", expr: "calm", text: "「剛才無線電傳來 404 號房的呼叫鈴……我們照例上去巡視一圈，別分開。」" }
+    ],
+    choices: [
+      { text: "先檢查昏暗掛號處的舊病歷抽屜", next: "s02_reception", trust: 5 },
+      { text: "直接走進停電的長廊前往電梯口", next: "s03_corridor_dark", san: -5 },
+      { text: "提議從旁邊的逃生梯間走上四樓", next: "s06_stairwell" }
+    ]
+  },
+  s02_reception: {
+    scene: "reception",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "calm", text: "掛號處的電腦早已蒙灰，但抽屜半開著，裡面靜靜躺著一張沾有褐斑的【門禁卡】。" },
+      { spk: "林醫師", char: "lin", expr: "suspicious", text: "「奇怪……這張門禁卡的感應燈，怎麼還是綠色的？」" }
+    ],
+    choices: [
+      { text: "收起【門禁卡】，走向閃爍日光燈走廊", next: "s04_corridor_flicker", clue: "門禁卡", trust: 10 },
+      { text: "將門禁卡交給林醫師保管，前往護理站紀錄室", next: "s09_nurse", clue: "門禁卡", trust: 15 },
+      { text: "覺得不對勁，退回停電的長廊", next: "s03_corridor_dark", san: -5 }
+    ]
+  },
+  s03_corridor_dark: {
+    scene: "corridor_dark", flash: "white",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "fear", text: "手電筒光柱在黑暗中劇烈晃動。遠處傳來不存在的點滴聲——『滴、答……滴、答……』。" },
+      { spk: "林醫師", char: "lin", expr: "fear", text: "「你聽到了嗎？整棟醫院早就斷水斷電了……」" }
+    ],
+    choices: [
+      { text: "加速走進旁邊剛打開門的舊式貨運電梯", next: "s05_elevator", san: -8 },
+      { text: "順著燈光退回閃爍日光燈走廊", next: "s04_corridor_flicker" },
+      { text: "轉身尋找逃生梯間往上走", next: "s06_stairwell" }
+    ]
+  },
+  s04_corridor_flicker: {
+    scene: "corridor_flicker",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "calm", text: "頭頂的日光燈管發出刺耳電流聲，明暗交替之間，林醫師的影子在牆上似乎多出了一個輪廓。" }
+    ],
+    choices: [
+      { text: "直接前往 404 號病房門外查看", next: "s07_door404" },
+      { text: "先進護理站紀錄室查詢 404 號病患資料", next: "s09_nurse" },
+      { text: "去隔壁的 X 光暗房檢視異常底片", next: "s11_xray", san: -6 }
+    ]
+  },
+  s05_elevator: {
+    scene: "elevator", flash: "red", stinger: true,
+    lines: [
+      { spk: "旁白", char: "lin", expr: "fear", text: "鐵門緩緩合上，樓層顯示燈自己跳向了『B2』。對講機裡忽然傳來你自己冷漠的聲音：『不要往下走。』" }
+    ],
+    choices: [
+      { text: "瘋狂按住 4F 按鈕直到門重新彈開", next: "s07_door404", san: -10 },
+      { text: "任由電梯抵達地下室太平間走道", next: "s14_morgue_hall", san: -15 },
+      { text: "從緊急逃生口爬出至逃生梯間", next: "s06_stairwell", san: -5 }
+    ]
+  },
+  s06_stairwell: {
+    scene: "stairwell",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "calm", text: "水泥階梯冰冷而回音清晰。你們明明只有兩個人，背後卻始終多出一聲拖曳的腳步聲。" }
+    ],
+    choices: [
+      { text: "在四樓轉角出去，直奔 404 號病房門外", next: "s07_door404" },
+      { text: "繼續往樓上走，檢查院史檔案室", next: "s17_archive" },
+      { text: "往底層走去，調查地下室太平間走道", next: "s14_morgue_hall", san: -8 }
+    ]
+  },
+  s07_door404: {
+    scene: "door_404", stinger: true,
+    lines: [
+      { spk: "旁白", char: "lin", expr: "fear", text: "生鏽的門牌寫著「404」。門縫下滲出冰冷的寒氣，裡面隱約傳來指甲刮擦鐵床架的聲音。" },
+      { spk: "林醫師", char: "lin", expr: "suspicious", text: "「門鎖似乎沒扣緊……你要現在推開嗎？」" }
+    ],
+    choices: [
+      { text: "深吸一口氣，推門進入 404 號病房內部", next: "s08_room404", san: -10 },
+      { text: "先去藥劑儲藏室尋找鎮定劑與鑰匙", next: "s10_pharmacy" },
+      { text: "轉往護理站紀錄室確認病歷", next: "s09_nurse" }
+    ]
+  },
+  s08_room404: {
+    scene: "room_404", flash: "red", stinger: true,
+    lines: [
+      { spk: "旁白", char: "p404", expr: "calm", text: "病床邊站著一名長髮遮面、滲透著黑影的身影。地板上散落著一張寫有你全名的【病歷殘頁】。" },
+      { spk: "404 病患", char: "p404", expr: "calm", text: "「你……來換班了嗎……？」" }
+    ],
+    choices: [
+      { text: "強忍恐懼撿起【病歷殘頁】，衝向廢棄手術室", next: "s12_operating", clue: "病歷殘頁", san: -15 },
+      { text: "閉上眼退入旁邊的醫療廢棄物間躲避", next: "s13_waste", san: -12 },
+      { text: "盯著 404 病患的眼睛，問她自己是誰", next: "end_404" }
+    ]
+  },
+  s09_nurse: {
+    scene: "nurse_station",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "calm", text: "紀錄室桌上的值班本停在十年前的今天。你在最底層抽屜摸到一把沉重的【備用鑰匙】。" }
+    ],
+    choices: [
+      { text: "收下【備用鑰匙】，前往院史檔案室比對紀錄", next: "s17_archive", clue: "備用鑰匙", trust: 10 },
+      { text: "前往藥劑儲藏室補強物資", next: "s10_pharmacy", clue: "備用鑰匙" },
+      { text: "獨自走向 404 號病房內部", next: "s08_room404", clue: "備用鑰匙", trust: -10 }
+    ]
+  },
+  s10_pharmacy: {
+    scene: "pharmacy",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "calm", text: "藥櫃裡還留有未開封的鎮定劑。短暫喘息讓你的呼吸平穩了下來。" }
+    ],
+    choices: [
+      { text: "服用少量鎮定劑恢復理智，前往 X 光暗房", next: "s11_xray", san: 18 },
+      { text: "拿走急救包，前往院長辦公室", next: "s18_director", san: 10 },
+      { text: "轉往廢棄手術室尋找異常源頭", next: "s12_operating", san: -5 }
+    ]
+  },
+  s11_xray: {
+    scene: "xray_room",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "suspicious", text: "燈箱上掛著一張胸腔 X 光片。仔細一看，病患肋骨的形狀竟然扭曲成『404』的字樣——而簽名欄寫著林醫師的名字。" }
+    ],
+    choices: [
+      { text: "保持不動聲色，前往院史檔案室查明真相", next: "s17_archive", san: -8 },
+      { text: "直接質問林醫師這張 X 光片是怎麼回事", next: "s20_mirror", trust: -15, san: -10 },
+      { text: "衝出暗房奔向頂樓風雨天台", next: "s19_rooftop" }
+    ]
+  },
+  s12_operating: {
+    scene: "operating_room",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "fear", text: "無影燈忽然微弱亮起。手術台底下傳來金屬拖曳的聲響，空氣裡滿是鐵鏽味。" }
+    ],
+    choices: [
+      { text: "從後門衝進污衣與焚化通道", next: "s16_incinerator", san: -10 },
+      { text: "前往院長辦公室尋找對外緊急出口", next: "s18_director" },
+      { text: "拉開鐵簾查看醫療廢棄物間", next: "s13_waste", san: -8 }
+    ]
+  },
+  s13_waste: {
+    scene: "waste_room",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "fear", text: "成堆的黃色廢棄物袋中，有一個袋子正在隨著某種呼吸節奏微微起伏。" }
+    ],
+    choices: [
+      { text: "不敢停留，沿通道跑向污衣與焚化通道", next: "s16_incinerator" },
+      { text: "強行穿越側門前往地下室太平間走道", next: "s14_morgue_hall", san: -10 },
+      { text: "轉身逃上頂樓風雨天台", next: "s19_rooftop" }
+    ]
+  },
+  s14_morgue_hall: {
+    scene: "morgue_hall", flash: "red",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "fear", text: "氣溫驟降。地下走道兩側結滿白霜，呼出的氣息立刻化作濃重白霧。" }
+    ],
+    choices: [
+      { text: "進入最深處的太平間冰櫃區", next: "s15_morgue_freezer", san: -15 },
+      { text: "轉身沿污衣與焚化通道逃離地下室", next: "s16_incinerator" },
+      { text: "用對講機試圖聯絡外界後爬回頂樓", next: "s19_rooftop", san: -5 }
+    ]
+  },
+  s15_morgue_freezer: {
+    scene: "morgue_freezer", stinger: true,
+    lines: [
+      { spk: "旁白", char: "p404", expr: "calm", text: "整排不鏽鋼冰櫃安靜得可怕。最中央那扇編號「404」的冰櫃門，突然「喀噠」一聲滑開了一半。" }
+    ],
+    choices: [
+      { text: "沒有防護便湊近冰櫃查看裡面", next: "end_morgue" },
+      { text: "立刻砸開消防門逃向污衣與焚化通道", next: "s16_incinerator", san: -12 },
+      { text: "閉上眼退回頂樓風雨天台", next: "s19_rooftop", san: -10 }
+    ]
+  },
+  s16_incinerator: {
+    scene: "incinerator",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "suspicious", text: "焚化爐餘溫未散，牆上的鐵網門被燒得扭曲變形。只要穿過這裡就能抵達院長辦公室或天台。" }
+    ],
+    choices: [
+      { text: "直奔院長辦公室拿取最後記錄", next: "s18_director" },
+      { text: "直接推開鐵門衝上頂樓風雨天台", next: "s19_rooftop" },
+      { text: "回頭尋找消失的林醫師", next: "s20_mirror", san: -12 }
+    ]
+  },
+  s17_archive: {
+    scene: "archive",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "calm", text: "泛黃的院史檔案記載：真正的林醫師早在十年前的 404 號病棟火災中喪生——那你身邊這個人是誰？" }
+    ],
+    choices: [
+      { text: "不動聲色，前往院長辦公室尋找逃生通道", next: "s18_director", trust: -5 },
+      { text: "立刻衝向頂樓風雨天台", next: "s19_rooftop" },
+      { text: "轉頭質問身旁的林醫師", next: "s20_mirror", san: -15 }
+    ]
+  },
+  s18_director: {
+    scene: "director_office",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "corrupted", text: "院長辦公室的辦公桌上擺著一張泛黃的合照。照片裡微笑的醫生，與站在你身旁的林醫師一模一樣。" },
+      { spk: "林醫師", char: "lin", expr: "corrupted", text: "「既然你已經看到了……那我們就不用再裝了，對吧？」" }
+    ],
+    choices: [
+      { text: "趁他失神反鎖鐵門，獨自衝向頂樓逃生", next: "end_alone" },
+      { text: "冷靜舉起線索對峙，衝向頂樓風雨天台", next: "s19_rooftop" },
+      { text: "選擇相信他並伸出手", next: "end_mirror" }
+    ]
+  },
+  s19_rooftop: {
+    scene: "rooftop",
+    lines: [
+      { spk: "旁白", char: "lin", expr: "calm", text: "狂風暴雨拍打著天台鐵網。遠處天際已透出微弱的魚肚白，聖安娜醫院的鐘聲即將敲響。" }
+    ],
+    choices: [
+      { text: "利用手中的線索與鑰匙破解紀錄，一起逃出生天", next: "resolve_final" },
+      { text: "獨自翻越鐵網逃離，將鐵門從外側反鎖", next: "end_alone" },
+      { text: "放棄掙扎，靜靜留在天台迎接黎明", next: "end_404" }
+    ]
+  },
+  s20_mirror: {
+    scene: "mirror_void", flash: "red", stinger: true,
+    lines: [
+      { spk: "旁白", char: "lin", expr: "corrupted", text: "四周的牆壁化作無盡的鏡面。鏡中的每一個林醫師都在對你露出詭異的微笑，瞳孔漆黑如淵。" }
+    ],
+    choices: [
+      { text: "閉上眼聽從林醫師的指引走進鏡子", next: "end_mirror" },
+      { text: "砸碎鏡面衝向頂樓風雨天台", next: "s19_rooftop", san: -15 },
+      { text: "在幻覺中徹底放棄思考", next: "end_404" }
+    ]
+  },
+  resolve_final: {
+    scene: "rooftop",
+    lines: [{ spk: "旁白", char: null, text: "你緊握著手中的證物，最後一次望向身後被暴雨籠罩的 404 號病棟。" }],
+    resolve: () => {
+      if (state.san <= 0) return "end_404";
+      if (state.clues.length >= 2 && state.san >= 30) return "end_true";
+      if (state.trust >= 70) return "end_mirror";
+      return "end_alone";
+    }
+  },
+  end_true: { endingIdx: 0 },
+  end_alone: { endingIdx: 1 },
+  end_404: { endingIdx: 2 },
+  end_mirror: { endingIdx: 3 },
+  end_morgue: { endingIdx: 4 }
+};
+
+/* =========================================================================
+   5. 狀態機與嚴格點擊對話框推進引擎
+   ========================================================================= */
+const SAVE_KEY = "ward_404_endings_v1";
+const state = {
+  nodeId: "s01_hall",
+  lineIdx: 0,
+  san: 100,
+  trust: 50,
+  clues: [],
+  logs: [],
+  typing: false,
+  fullText: "",
+  timer: null,
+  awaitingChoice: false
+};
+
+function getUnlocked() {
+  try { return JSON.parse(localStorage.getItem(SAVE_KEY) || "[]"); }
+  catch (e) { return []; }
+}
+function saveUnlock(code) {
+  const arr = getUnlocked();
+  if (!arr.includes(code)) {
+    arr.push(code);
+    localStorage.setItem(SAVE_KEY, JSON.stringify(arr));
+  }
+  return arr.length;
+}
+
+function updateHUD() {
+  state.san = Math.max(0, Math.min(100, state.san));
+  state.trust = Math.max(0, Math.min(100, state.trust));
+
+  document.getElementById("val-san").textContent = `${state.san}`;
+  document.getElementById("bar-san").style.width = `${state.san}%`;
+  document.getElementById("val-trust").textContent = `${state.trust}`;
+  document.getElementById("bar-trust").style.width = `${state.trust}%`;
+  document.getElementById("hud-clues").innerHTML = state.clues.map(c => `<span class="clue-badge">${c}</span>`).join("");
+
+  const lowSan = document.getElementById("low-san-overlay");
+  if (state.san < 35) {
+    lowSan.classList.add("active");
+    sfx.setHeartbeat(true, state.san < 18);
+  } else {
+    lowSan.classList.remove("active");
+    sfx.setHeartbeat(false);
+  }
+
+  const count = getUnlocked().length;
+  document.getElementById("title-progress").textContent = `已解鎖結局：${count} / 5`;
+}
+
+function triggerFlash(type) {
+  const el = document.getElementById("flash-overlay");
+  const stage = document.getElementById("game-stage");
+  el.className = "";
+  stage.classList.remove("shake-fx");
+  void el.offsetWidth;
+  if (type === "white") el.classList.add("white-flash");
+  if (type === "red") { el.classList.add("red-flash"); stage.classList.add("shake-fx"); }
+}
+
+function enterNode(id) {
+  state.nodeId = id;
+  state.lineIdx = 0;
+  state.awaitingChoice = false;
+  document.getElementById("choices-overlay").classList.remove("active");
+
+  const node = NODES[id];
+  if (!node) return;
+  if (typeof node.endingIdx === "number") {
+    showEnding(ENDINGS[node.endingIdx]);
+    return;
+  }
+
+  const sc = SCENES[node.scene] || SCENES.hall;
+  document.getElementById("scene-bg").className = `bg-${node.scene}`;
+  document.getElementById("scene-svg").innerHTML = sc.svg;
+  document.getElementById("hud-scene").textContent = `[${sc.code}] ${sc.name}`;
+  fx.setMode(sc.fx);
+
+  if (node.flash) triggerFlash(node.flash);
+  if (node.stinger) sfx.stinger();
+
+  showLine();
+}
+
+function showLine() {
+  const node = NODES[state.nodeId];
+  const line = node.lines[state.lineIdx];
+  if (!line) return;
+
+  setChar(line.char, line.expr || "calm");
+
+  const tag = document.getElementById("speaker-tag");
+  tag.textContent = line.spk;
+  tag.className = "";
+  if (line.spk === "404 病患") tag.classList.add("spk-p404");
+  else if (line.spk === "旁白") tag.classList.add("spk-narrator");
+
+  state.logs.push({ spk: line.spk, text: line.text });
+
+  clearInterval(state.timer);
+  state.typing = true;
+  state.fullText = line.text;
+  const txtEl = document.getElementById("dialogue-text");
+  txtEl.textContent = "";
+  document.getElementById("next-prompt").style.opacity = "0.28";
+
+  let i = 0;
+  state.timer = setInterval(() => {
+    if (i < line.text.length) {
+      txtEl.textContent += line.text.charAt(i++);
+      if (i % 2 === 0) sfx.typeTick();
+    } else {
+      finishTyping();
+    }
+  }, 26);
+}
+
+function finishTyping() {
+  clearInterval(state.timer);
+  state.typing = false;
+  document.getElementById("dialogue-text").textContent = state.fullText;
+  document.getElementById("next-prompt").style.opacity = "1";
+}
+
+function advanceDialogue() {
+  if (state.awaitingChoice) return;
+  if (!document.getElementById("title-overlay").classList.contains("hidden")) return;
+  if (!document.getElementById("ending-overlay").classList.contains("hidden")) return;
+  if (document.getElementById("log-modal").classList.contains("open")) return;
+  if (document.getElementById("gallery-modal").classList.contains("open")) return;
+
+  if (state.typing) {
+    finishTyping();
+    return;
+  }
+
+  sfx.click();
+  const node = NODES[state.nodeId];
+  state.lineIdx++;
+
+  if (state.lineIdx < node.lines.length) {
+    showLine();
+  } else if (node.resolve) {
+    enterNode(node.resolve());
+  } else if (node.choices) {
+    showChoices(node.choices);
+  }
+}
+
+function showChoices(choices) {
+  state.awaitingChoice = true;
+  const overlay = document.getElementById("choices-overlay");
+  const list = document.getElementById("choices-list");
+  list.innerHTML = "";
+  choices.forEach(c => {
+    const btn = document.createElement("button");
+    btn.className = "choice-btn";
+    btn.textContent = `▸ ${c.text}`;
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      sfx.click();
+      if (c.san) state.san += c.san;
+      if (c.trust) state.trust += c.trust;
+      if (c.clue && !state.clues.includes(c.clue)) state.clues.push(c.clue);
+      updateHUD();
+      enterNode(c.next);
+    };
+    list.appendChild(btn);
+  });
+  overlay.classList.add("active");
+}
+
+function showEnding(endData) {
+  sfx.setHeartbeat(false);
+  sfx.stinger();
+  const count = saveUnlock(endData.code);
+  document.getElementById("end-code").textContent = endData.code;
+  document.getElementById("end-title").textContent = endData.title;
+  document.getElementById("end-desc").textContent = endData.desc;
+  document.getElementById("end-stats").textContent = `結算：理智 SAN ${state.san} ｜ 林醫師信任度 ${state.trust} ｜ 取得線索：${state.clues.length} 項`;
+  document.getElementById("end-progress").textContent = `已解鎖結局：${count} / 5`;
+  document.getElementById("ending-overlay").classList.remove("hidden");
+  updateHUD();
+}
+
+function openGallery() {
+  const unlocked = getUnlocked();
+  document.getElementById("gal-count").textContent = unlocked.length;
+  document.getElementById("gallery-body").innerHTML = ENDINGS.map(info => {
+    const ok = unlocked.includes(info.code);
+    return `
+      <div class="gallery-item ${ok ? "unlocked" : ""}">
+        <div style="font-size:0.78rem;color:${ok ? "#ff8a98" : "#667"};font-weight:700;">${info.code}</div>
+        <div style="font-family:var(--font-serif);font-size:1.04rem;margin:4px 0;">${ok ? info.title : "？？？"}</div>
+        <div style="font-size:0.86rem;color:#93a3b0;">${ok ? info.desc : "尚未解鎖此結局。"}</div>
+      </div>
+    `;
+  }).join("");
+  document.getElementById("gallery-modal").classList.add("open");
+}
+
+function startGame() {
+  state.san = 100;
+  state.trust = 50;
+  state.clues = [];
+  state.logs = [];
+  updateHUD();
+  document.getElementById("title-overlay").classList.add("hidden");
+  document.getElementById("ending-overlay").classList.add("hidden");
+  sfx.startDrone();
+  enterNode("s01_hall");
+}
+
+// 綁定互動事件
+document.getElementById("btn-start").onclick = startGame;
+document.getElementById("btn-restart").onclick = startGame;
+document.getElementById("dialogue-box").onclick = advanceDialogue;
+document.getElementById("btn-open-gallery").onclick = openGallery;
+document.getElementById("btn-end-gallery").onclick = openGallery;
+document.getElementById("btn-close-gallery").onclick = () => document.getElementById("gallery-modal").classList.remove("open");
+
+document.getElementById("btn-home").onclick = () => {
+  sfx.setHeartbeat(false);
+  document.getElementById("title-overlay").classList.remove("hidden");
+  document.getElementById("ending-overlay").classList.add("hidden");
+  updateHUD();
+};
+
+document.getElementById("btn-audio").onclick = (e) => {
+  const on = sfx.toggle();
+  e.currentTarget.textContent = on ? "🔊 音效：開" : "🔇 音效：關";
+};
+
+document.getElementById("btn-log").onclick = () => {
+  document.getElementById("log-body").innerHTML = state.logs.map(l => `
+    <div class="log-row">
+      <div class="log-spk">${l.spk}</div>
+      <div class="log-txt">${l.text}</div>
+    </div>
+  `).join("");
+  document.getElementById("log-modal").classList.add("open");
+};
+document.getElementById("btn-close-log").onclick = () => document.getElementById("log-modal").classList.remove("open");
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space" || e.code === "Enter") {
+    e.preventDefault();
+    advanceDialogue();
+  }
+});
+
+// 初始化標題頁進度
+updateHUD();
+</script>
+</body>
+</html>
